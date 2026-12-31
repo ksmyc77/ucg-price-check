@@ -7,6 +7,7 @@ const validRate=n=>Number.isInteger(n)&&n>=1&&n<=100;
 basket=read('ucg-basket-v1',{});if(typeof basket!=='object'||Array.isArray(basket))basket={};
 let settings=read('ucg-price-settings-v1',{});if(validRate(settings.rate))rate=settings.rate;if(settings.type==='sell')tradeType='sell';
 const grade=c=>[c.rarity,c.parallel].filter(Boolean).join(' · ');
+const boxes={BP01:['지구의 수호자들',157],BP02:['몰아치는 홍과 청',146],BP03:['복수와 어둠의 윤회',143],BP04:['희망과 빛의 각성',147],BP05:['용기의 여명',149],BP06:['굉음의 검과 기갑의 맹우',144],BP07:['대괴수 대진격',144],BP08:['인연, 하나될 때',153],BP09:['왔다! 우리들의',151],EXB01:['꿈의 UNION',146],EXD02:['SSSS.GRIDMAN',null]};
 const key=c=>String(c.id??(c.parallel?c.number+'|'+c.rarity+'|'+c.parallel:c.number));
 const unit=c=>Math.round(c.yen*10*rate/100);
 const esc=s=>String(s).replace(/[&<>"']/g,v=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[v]));
@@ -14,10 +15,11 @@ const persist=()=>save('ucg-basket-v1',basket);
 const persistSettings=()=>save('ucg-price-settings-v1',{rate,type:tradeType});
 let toastTimer;function toast(msg){$('toast').textContent=msg;$('toast').classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.add('hidden'),3000)}
 function render(){
- const rows=data.filter(c=>(!$('set').value||c.set===$('set').value)&&(!$('rarity').value||grade(c)===$('rarity').value)&&(!$('stock').checked||c.stock===true)&&norm([c.name,c.ja,c.number,grade(c)].join(' ')).includes(norm($('query').value)));
- rows.sort((a,b)=>$('sort').value==='asc'?a.yen-b.yen:$('sort').value==='desc'?b.yen-a.yen:a.number.localeCompare(b.number));
- $('count').textContent=`검색 결과 ${rows.length}개 / 테스트 ${data.length}개`;
- $('cards').innerHTML=rows.length?rows.map(c=>`<article class="card"><div class="card-icon" aria-hidden="true"><strong>${esc(c.parallel||c.rarity)}</strong><span>${esc(c.set)}</span></div><div><div class="name">${esc(c.name)}</div><div class="meta">${esc(c.number)} · ${esc(grade(c))} · ${c.stock===false?'<span class="sold">색인상 품절</span>':c.stock===true?'색인상 판매 중':'재고 미확인'}</div><div class="meta">${esc(c.index)}</div></div><div class="card-price"><div style="text-align:right"><div class="price">${won(unit(c))}</div><div class="yen">일반가 ¥${fmt(c.yen)}</div></div><div class="actions"><a href="${esc(c.url)}" target="_blank" rel="noopener">출처</a><button data-copy="${esc(key(c))}" aria-label="${esc(c.name)} 시세 복사">복사</button><button class="add" data-add="${esc(key(c))}">+ 추가</button></div></div></article>`).join(''):'<div class="empty" style="padding:48px">검색 결과가 없습니다.</div>';
+ const box=$('set').value,info=boxes[box],cov=$('boxCoverage');cov.hidden=!box||!info;if(box&&info){const count=data.filter(c=>c.set===box).length;cov.textContent=info[1]?box+' · '+info[0]+' | 확인된 상품 '+count+'개 · 원본 색인 목록 '+info[1]+'개(특가·중복 포함) · 전체 수집 아님':box+' · 기존 확인 데이터 '+count+'개';}
+ const rows=data.filter(c=>(!$('set').value||c.set===$('set').value)&&(!$('rarity').value||c.rarity===$('rarity').value)&&(!$('stock').checked||c.stock===true)&&norm([c.name,c.ja,c.number,grade(c),c.set,c.searchAliases||''].join(' ')).includes(norm($('query').value)));
+ rows.sort((a,b)=>$('sort').value==='asc'?a.yen-b.yen:$('sort').value==='desc'?b.yen-a.yen:a.set.localeCompare(b.set)||a.number.localeCompare(b.number)||grade(a).localeCompare(grade(b)));
+ $('count').textContent=`검색 결과 ${rows.length}개 / 수집 ${data.length}개`;
+ $('cards').innerHTML=rows.length?rows.map(c=>`<article class="card"><div class="card-icon" aria-hidden="true"><strong>${esc(c.rarity)}</strong><span>${esc(c.set)}</span></div><div><div class="name">${esc(c.name)}</div><div class="meta">${esc(c.number)} · ${esc(grade(c))} · ${c.stock===false?'<span class="sold">색인상 품절</span>':c.stock===true?'색인상 판매 중':'재고 미확인'}</div><div class="meta">${esc(c.index)}</div></div><div class="card-price"><div style="text-align:right"><div class="price">${won(unit(c))}</div><div class="yen">일반가 ¥${fmt(c.yen)}</div></div><div class="actions"><a href="${esc(c.url)}" target="_blank" rel="noopener">출처</a><button data-copy="${esc(key(c))}" aria-label="${esc(c.name)} 시세 복사">복사</button><button class="add" data-add="${esc(key(c))}">+ 추가</button></div></div></article>`).join(''):'<div class="empty" style="padding:48px">검색 결과가 없습니다.</div>';
 }
 function basketRows(){return data.filter(c=>Number.isInteger(basket[key(c)])&&basket[key(c)]>0)}
 function basketText(){
@@ -44,4 +46,4 @@ $('clear').onclick=()=>{basket={};drawBasket()};$('copy').onclick=()=>copy(baske
 $('share').onclick=async()=>{const text=basketText();if(!text)return;if(navigator.share){try{await navigator.share({title:tradeType==='sell'?'울트라맨 카드 판매':'울트라맨 카드 구매',text});return}catch(e){if(e.name==='AbortError')return}}copy(text)};
 $('manualPrice').oninput=updateManual;
 setRate(rate);
-fetch('cards.json').then(r=>{if(!r.ok)throw Error('data');return r.json()}).then(rows=>{data=rows;const select=$('rarity');select.replaceChildren(new Option('전체 레어도',''));for(const g of [...new Set(data.map(grade))])select.add(new Option(g,g));render();drawBasket()}).catch(()=>{$('count').textContent='가격 데이터 로딩 실패';$('cards').textContent='데이터를 불러올 수 없습니다.'});
+fetch('cards.json?v=4').then(r=>{if(!r.ok)throw Error('data');return r.json()}).then(rows=>{data=rows;const select=$('rarity');select.replaceChildren(new Option('전체 레어도',''));for(const g of [...new Set(data.map(c=>c.rarity))].sort())select.add(new Option(g,g));const boxSelect=$('set');boxSelect.replaceChildren(new Option('전체 수록 박스',''));for(const code of [...new Set(data.map(c=>c.set))].sort()){const count=data.filter(c=>c.set===code).length;boxSelect.add(new Option(code+' · '+(boxes[code]?.[0]||code)+' ('+count+')',code))}render();drawBasket()}).catch(()=>{$('count').textContent='가격 데이터 로딩 실패';$('cards').textContent='데이터를 불러올 수 없습니다.'});
